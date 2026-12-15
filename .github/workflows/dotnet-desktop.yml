@@ -1,48 +1,54 @@
-name: Build
+name: android
 
+# Manual for now: run it from the Actions tab (Actions -> android -> Run workflow).
 on:
   workflow_dispatch:
 
-permissions:
-  contents: write   # needed to attach files to a GitHub Release
+env:
+  CARGO_TERM_COLOR: always
 
 jobs:
-  build:
-    runs-on: windows-latest
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frame-forge
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-dotnet@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          dotnet-version: 10.0.x
+          targets: aarch64-linux-android
 
-      - name: Work out version
-        id: ver
-        shell: pwsh
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: frame-forge
+
+      - name: Point cargo-apk at the preinstalled Android SDK/NDK
         run: |
-          if ($env:GITHUB_REF -like 'refs/tags/v*') { $v = $env:GITHUB_REF_NAME.TrimStart('v') } else { $v = '0.0.0-dev' }
-          "version=$v" >> $env:GITHUB_OUTPUT
-          "numeric=$($v.Split('-')[0])" >> $env:GITHUB_OUTPUT
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_NDK_LATEST_HOME" >> "$GITHUB_ENV"
+          echo "SDK: $ANDROID_HOME"
+          echo "NDK: $ANDROID_NDK_LATEST_HOME"
 
-      - name: Publish (self-contained single file)
-        run: dotnet publish src -c Release -o publish -p:Version=${{ steps.ver.outputs.numeric }}
+      - name: Install cargo-apk
+        run: cargo install cargo-apk --locked
 
-      - name: Install Inno Setup
-        run: choco install innosetup -y --no-progress
+      # cargo-apk refuses release builds without a key. This throwaway key is fine for
+      # installing on your own phone; use a real key (as a repo secret) for the Play Store.
+      - name: Create a throwaway signing key
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/ci.keystore" -alias frameforge \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android -dname "CN=FrameForge CI"
 
-      - name: Build installer
-        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=${{ steps.ver.outputs.numeric }} installer\TextCase.iss'
+      - name: Build APK
+        env:
+          CARGO_APK_RELEASE_KEYSTORE: ${{ runner.temp }}/ci.keystore
+          CARGO_APK_RELEASE_KEYSTORE_PASSWORD: android
+        run: cargo apk build --release --lib
 
       - uses: actions/upload-artifact@v4
         with:
-          name: TextCase-${{ steps.ver.outputs.version }}
-          path: |
-            dist/TextCaseSetup.exe
-            publish/TextCase.exe
-
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/TextCaseSetup.exe
-          generate_release_notes: true
+          name: frameforge-android
+          path: frame-forge/target/release/apk/*.apk
