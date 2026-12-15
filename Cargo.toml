@@ -1,0 +1,68 @@
+[package]
+name = "frameforge"
+version = "0.1.0"
+edition = "2021"
+description = "Frame-by-frame editor for animated GIF, APNG and WebP images"
+license = "MIT"
+
+[lib]
+name = "frameforge_app"
+# cdylib is what Android loads; rlib is used by the desktop binary and the tests.
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "frameforge"
+path = "src/main.rs"
+
+[features]
+# Use the in-app file browser instead of native dialogs (always on for Android).
+inapp-files = []
+
+[dependencies]
+anyhow = "1"
+color_quant = "1.1"
+gif = "0.13"
+image = { version = "0.25", default-features = false, features = ["gif", "png", "webp", "jpeg"] }
+png = "0.17"
+rayon = "1"
+webp-animation = "0.9"
+
+# ---- desktop ----
+[target.'cfg(not(target_os = "android"))'.dependencies]
+eframe = { version = "0.31", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
+
+# ---- android ----
+[target.'cfg(target_os = "android")'.dependencies]
+eframe = { version = "0.31", default-features = false, features = ["wgpu", "default_fonts", "android-native-activity"] }
+winit = { version = "0.30", features = ["android-native-activity"] }
+android_logger = "0.14"
+log = "0.4"
+jni = "0.21"
+ndk-context = "0.1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+strip = true
+
+# Settings read by `cargo apk` (https://github.com/rust-mobile/cargo-apk)
+[package.metadata.android]
+package = "io.github.jhosuers.frameforge"
+apk_name = "FrameForge"
+build_targets = ["aarch64-linux-android"]
+
+[package.metadata.android.sdk]
+min_sdk_version = 30
+target_sdk_version = 34
+
+[package.metadata.android.application]
+label = "FrameForge"
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.READ_MEDIA_IMAGES"
+
+[[package.metadata.android.uses_permission]]
+name = "android.permission.READ_EXTERNAL_STORAGE"
+max_sdk_version = 32
