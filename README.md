@@ -1,26 +1,51 @@
-# TextCase
+# FrameForge
 
-Select text anywhere in Windows, press a shortcut, get it transformed.
+A fast, frame-by-frame editor for animated **GIF**, **APNG** and **WebP** images, written in Rust (egui).
+
+## Features
+
+- Open / drag-and-drop `.gif`, animated `.png`/`.apng`, animated `.webp` (static images open as one frame)
+- Filmstrip with thumbnails, live preview, play/pause, zoom (fit, 50%–800%) with transparency checkerboard
+- **Frames:** delete (single, multi-select, before/after current), keep only selected, duplicate, move, reverse, ping-pong, remove duplicate frames, keep every Nth frame
+- **Timing:** per-frame / global delay, speed multiplier, total duration
+- **Transform:** resize (4 filters), crop, rotate 90°/180°, flip
+- **Color:** brightness, contrast, grayscale, sepia, invert (all frames or selected only)
+- **Export** to GIF, APNG or WebP with loop count and quality/compression controls:
+  - GIF: *Optimized* (changed regions + shared palette, small files) or *Classic* (full frames, per-frame palettes); presets Best / Balanced / Small / Smallest, plus colour count, lossy level and palette speed
+  - APNG: lossless, with Fast / Balanced / Best compression
+  - WebP: lossless or lossy quality, plus encoder effort
+  - the saved file size is shown in the status bar
+- **Save a single frame** as PNG, lossless WebP, JPEG or GIF: right-click any frame (or use *Save frame…*). With several frames selected, right-click offers *Export N selected frames as PNG files…*
+- Unlimited-ish undo/redo (50 steps, memory-cheap)
+
+## Shortcuts
+
+| Key | Action |
+|---|---|
+| Click / Ctrl-click / Shift-click | select frames |
+| `Del` / `Backspace` | delete selected (or current) frames |
+| `←` `→` | previous / next frame |
+| `Space` | play / pause |
+| `Ctrl+Z` / `Ctrl+Shift+Z` | undo / redo |
+| `Ctrl+A`, `Esc` | select all / none |
+| `Ctrl+D` | duplicate |
+| `Ctrl+O`, `Ctrl+S` | open, save as |
 
 ## Build
-Requires the .NET 10 SDK on Windows.
 
-    dotnet publish src -c Release -o publish      # -> publish\TextCase.exe (self-contained, single file)
-    iscc installer\TextCase.iss                   # -> dist\TextCaseSetup.exe (Inno Setup 6)
+```sh
+cargo build --release      # needs Rust 1.85+ and a C compiler (libwebp is built from source)
+./target/release/frameforge [file]
+cargo test
+```
 
-## Default shortcuts (Ctrl+Alt+Shift+…)
-U = UPPERCASE, L = lowercase, T = Title Case, S = Sentence case, I = InVeRt. Change them in the tray -> Settings.
-Settings live in %APPDATA%\TextCase\settings.json (also holds ExcludedProcesses, PasteSettleMs).
+On Linux the file dialogs use the XDG desktop portal, so no GTK dev packages are required.
 
-## How it works
-1. RegisterHotKey on a message-only window (no hooks, no polling).
-2. Waits for you to release the shortcut's modifiers, backs up every clipboard format.
-3. Ctrl+C -> if the clipboard sequence number didn't change, nothing was selected and the clipboard is untouched.
-4. Transform -> put text on clipboard (excluded from Win+V history / cloud sync) -> Ctrl+V -> restore your clipboard.
-5. UI Automation is used only to refuse password fields.
+## Android
 
-## Known limits
-- Elevated (admin) windows ignore input from a non-elevated TextCase (Windows UIPI).
-- Classic consoles / Windows Terminal are blocked (Ctrl+C would interrupt the running process).
-- Very slow apps may read the clipboard after PasteSettleMs; raise it in settings.
-- Clipboard content with non-memory formats (metafiles, palettes) can't be backed up; by default TextCase then skips.
+There is an experimental Android build (phone layout, in-app file browser). See [ANDROID.md](ANDROID.md).
+
+## Notes
+
+- GIF output is limited to 256 colours/1-bit transparency; use APNG or WebP for full quality.
+- Frame delays are stored with 10 ms precision in GIF. Delays of 10 ms or less in source files are read as 100 ms, matching browser behaviour.
