@@ -1,6 +1,4 @@
 name: android
-
-# Manual for now: run it from the Actions tab (Actions -> android -> Run workflow).
 on:
   workflow_dispatch:
 
